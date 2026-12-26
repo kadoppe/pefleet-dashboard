@@ -239,6 +239,8 @@ class Commands(unittest.TestCase):
         self.env["stall"]="yes"
         with self.terminal() as p:
             self.expect(b"Waiting for pefleet")
+            self.assertNotIn(b"queue has a daemon",self.output)
+            self.assertNotIn(b"NEEDS YOU",self.output)
             for _ in range(100):
                 if (self.d/"called").exists():
                     break

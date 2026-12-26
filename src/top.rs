@@ -188,14 +188,26 @@ fn show(
         let Picture {
             mut grid,
             mut choices,
-        } = draw(&seen.object, &look, &person.pages);
-        if waiting || warning {
-            let msg = if waiting {
-                "Waiting for pefleet state..."
-            } else {
-                "pefleet warning (check state privately)"
-            };
-            grid.put(0, 0, msg, INK);
+        } = if waiting {
+            // Until the first answer even the number of queues is unknown.
+            let mut grid = Grid::new(look.size.0, look.size.1, BG);
+            grid.put(0, 0, "Waiting for pefleet state...  q quit", INK);
+            Picture {
+                grid,
+                choices: Vec::new(),
+            }
+        } else {
+            draw(&seen.object, &look, &person.pages)
+        };
+        if warning && !waiting {
+            let row = look.size.1.saturating_sub(1);
+            let message = "pefleet warning  ? help  q quit";
+            grid.put(
+                0,
+                row,
+                &format!("{message:<width$}", width = look.size.0),
+                INK,
+            );
         }
         if screen.show(grid).is_err() {
             return Ok(why_gone(&screen));
