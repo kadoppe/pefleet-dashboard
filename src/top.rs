@@ -224,6 +224,11 @@ fn show(
                 Key::Char('T') => span = (span + SPANS.len() - 1) % SPANS.len(),
                 Key::Char('\t') => {
                     source.choose_next();
+                    // A queued 'd' must not use an overlay from the previous
+                    // queue, even if the same goal ID exists in both.
+                    if many {
+                        person = Person::default();
+                    }
                     choices.clear();
                 }
                 Key::Char('d') => {
@@ -314,7 +319,7 @@ enum Feed {
         bytes: Vec<u8>,
         read_at: Instant,
     },
-    /// One for each queue
+    /// One producer for the entire session.
     Live(crate::stream::Live),
 }
 impl Source {

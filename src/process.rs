@@ -43,6 +43,9 @@ fn read(reader: &mut impl Read, buf: &mut [u8]) -> Result<Option<usize>> {
 
 impl Producer {
     pub fn start(command: &mut Command) -> Result<Self> {
+        // File mode may be waiting in open(2) on a FIFO before Screen opens.
+        // Keep normal signal dispositions until we own a child or a screen.
+        crate::stop::listen_all();
         let child = command
             .stdin(Stdio::null())
             .stdout(Stdio::piped())

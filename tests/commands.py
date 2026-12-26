@@ -194,7 +194,8 @@ class Commands(unittest.TestCase):
         while time.monotonic()<deadline:
             if select.select([self.master],[],[],.1)[0]:
                 data+=os.read(self.master,65536)
-                if needle in data:
+                if needle in data and (b"\x1b[?2026h" not in data or
+                                       data.rfind(b"\x1b[?2026l") > data.rfind(b"\x1b[?2026h")):
                     self.output+=data
                     return
         self.fail((needle,data[-300:]))
@@ -224,12 +225,13 @@ class Commands(unittest.TestCase):
         with self.terminal("--all","--no-text") as p:
             self.expect(b"tax-rules")
             self.assertEqual(self.argv(),["state","--all","--stream","--span","7d"])
-            self.frame(1,state("beta"))
+            beta=json.loads(json.dumps(state("beta")).replace("tax-rules","new-rates"))
+            self.frame(1,beta)
             self.expect(b"beta")
             self.key(b"\t\x0c")
-            self.expect(b"alpha")
+            self.expect(b"tax-rules")
             self.frame(2,{"stream":"hide","home":"/alpha"})
-            self.expect(b"beta")
+            self.expect(b"new-rat")
             self.key(b"q")
             self.finish(p)
 
@@ -244,6 +246,54 @@ class Commands(unittest.TestCase):
             self.assertEqual(self.argv(),["state","--stream","--work","--span","7d"])
             p.send_signal(signal.SIGTERM)
             self.finish(p,143)
+
+    def test_missing_stream_support(self):
+        self.env["exit"]="17"
+        (self.d/"snapshot").write_text("")
+        with self.terminal("--all") as p:
+            self.finish(p,17)
+        self.assertEqual(self.argv(),["state","--all","--stream","--work","--span","7d"])
+
+    def test_stalled_fifo(self):
+        os.mkfifo(self.d/"events")
+        master,slave=pty.openpty()
+        self.addCleanup(os.close,master)
+        self.addCleanup(os.close,slave)
+        p=subprocess.Popen([self.exe,"top","--from","events"],stdin=slave,stdout=slave,
+                           env=self.env,cwd=self.d)
+        try:
+            # Connect a writer, but never deliver EOF.
+            deadline=time.monotonic()+3
+            while True:
+                try:
+                    writer=os.open(self.d/"events",os.O_WRONLY|os.O_NONBLOCK)
+                    self.addCleanup(os.close,writer)
+                    break
+                except OSError:
+                    if time.monotonic()>deadline:
+                        raise
+                    time.sleep(.01)
+            p.terminate()
+            self.assertEqual(p.wait(2),-signal.SIGTERM)
+        finally:
+            if p.poll() is None:
+                p.kill()
+                p.wait()
+
+    def test_switch_does_not_lend_stale_goal(self):
+        script(self.exe.with_name("git"),'open("diff","w").close()')
+        (self.d/"two").write_text(json.dumps(state("alpha"))+"\n"+json.dumps(state("beta")))
+        with self.terminal("--from","two","--no-text") as p:
+            self.expect(b"beta")
+            self.key(b"\t\x0c")
+            self.expect(b"tax-rules")
+            self.key(b"\x1b[B\r\x0c")
+            self.expect(b"main...topic")
+            self.key(b"\td\x0c")
+            self.expect(b"tax-rules")
+            self.key(b"q")
+            self.finish(p)
+        self.assertFalse((self.d/"diff").exists())
 
     def test_file_diff(self):
         self.core.unlink()

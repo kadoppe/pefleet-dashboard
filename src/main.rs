@@ -12,10 +12,9 @@ use std::{
     io::{self, Write},
     path::PathBuf,
     process::ExitCode,
-    sync::atomic::Ordering,
 };
 
-const HELP:&str="Usage: pefleet-dashboard top [--all | --from FILE] [--no-text] [--still] [--ascii] [--terminal-colors]
+const HELP: &str = "Usage: pefleet-dashboard top [--all | --from FILE] [--no-text] [--still] [--ascii] [--terminal-colors]
        pefleet-dashboard html
        pefleet-dashboard --version
 
@@ -113,9 +112,8 @@ fn run() -> Result<()> {
 }
 
 fn main() -> ExitCode {
-    let interrupted = stop::listen_all();
     let result = run();
-    if interrupted.load(Ordering::Relaxed) {
+    if stop::requested() {
         return ExitCode::from(stop::exit_code() as u8);
     }
     match result {

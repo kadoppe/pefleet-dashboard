@@ -32,18 +32,23 @@ pub fn diff(goal: &Value) -> Option<(&str, &str)> {
     if list(goal, "diff").len() != 5 {
         return None;
     }
-    match words(goal, "diff")[..] {
-        ["git", "-C", dir, "diff", between]
-            if !between.starts_with('-')
-                && !dir.is_empty()
-                && !between.is_empty()
-                && !dir.contains('\0')
-                && !between.chars().any(char::is_control) =>
-        {
-            Some((dir, between))
-        }
-        _ => None,
-    }
+    let ["git", "-C", dir, "diff", between] = words(goal, "diff")[..] else {
+        return None;
+    };
+    // A single revision would compare against the working tree. Accept the
+    // public target...branch form only, without Git revision expressions.
+    let (base, branch) = between.split_once("...")?;
+    let valid = |s: &str| {
+        !s.is_empty()
+            && !s.starts_with(['-', '.'])
+            && !s.ends_with('.')
+            && !s.contains("..")
+            && !s.contains("@{")
+            && !s.contains([' ', '~', '^', ':', '?', '*', '[', '\\'])
+            && !s.chars().any(char::is_control)
+    };
+    (!dir.is_empty() && !dir.contains('\0') && valid(base) && valid(branch))
+        .then_some((dir, between))
 }
 
 pub fn numbers(value: &Value, key: &str) -> Vec<f64> {

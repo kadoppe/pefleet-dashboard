@@ -1281,6 +1281,11 @@ fn nothing_but_a_diff_comes_out_of_the_object() {
         json!(["sh", "-C", "/w", "diff", "main...b"]),
         json!(["git", "-C", "/w", "push", "main...b"]),
         json!(["git", "-C", "/w", "diff", "--output=/w/f"]),
+        json!(["git", "-C", "/w", "diff", "HEAD"]),
+        json!(["git", "-C", "/w", "diff", "main..."]),
+        json!(["git", "-C", "/w", "diff", "...topic"]),
+        json!(["git", "-C", "/w", "diff", "main...topic:path"]),
+        json!(["git", "-C", "/w", null, "diff", "main...topic"]),
         json!(["git", "-C", "/w", "diff", "main...b", "x"]),
     ] {
         assert_eq!(of(other.clone()), None, "{other}");
