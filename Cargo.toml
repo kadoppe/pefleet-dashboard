@@ -1,0 +1,11 @@
+[package]
+name = "pefleet-dashboard"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+description = "Read-only terminal and offline HTML views of public pefleet state"
+
+[dependencies]
+libc = "0.2"
+serde_json = { version = "1", features = ["preserve_order"] }
